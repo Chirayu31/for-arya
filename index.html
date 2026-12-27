@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Private</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#fbf6ea;color:#3a2e26;font:16px Georgia,serif}input,button{font:inherit;padding:10px 14px;border:1px solid #b9a88f;background:#fff;color:inherit}</style></head>
+<body><form id="f"><input id="p" type="password" placeholder="Password" aria-label="Password" autofocus> <button>Open</button></form><p id="m" role="status"></p>
+<script>
+const SALT=Uint8Array.from(atob("vgvnXxO6y/elFfyujDxxKQ=="),c=>c.charCodeAt(0));
+document.getElementById("f").onsubmit=async(e)=>{
+  e.preventDefault();
+  const msg=document.getElementById("m");msg.textContent="Opening...";
+  try{
+    const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(document.getElementById("p").value.trim()),"PBKDF2",false,["deriveKey"]);
+    const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:SALT,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+    const open=async(u)=>{const r=await fetch(u,{cache:"no-cache"});if(!r.ok)throw new Error("load");const b=new Uint8Array(await r.arrayBuffer());return crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12))};
+    const page=JSON.parse(new TextDecoder().decode(await open("data/page.bin")));
+    window.__p={};
+    await Promise.all(page.photos.map(async(n,i)=>{window.__p[n]=URL.createObjectURL(new Blob([await open("data/"+i+".bin")],{type:"image/jpeg"}))}));
+    document.open();document.write(page.html);document.close();
+  }catch(err){msg.textContent=err.name==="OperationError"?"Wrong password.":"Could not load. Check your connection and try again."}
+};
+</script></body></html>
